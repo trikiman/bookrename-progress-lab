@@ -37,12 +37,19 @@ public struct ProgressEnvelope: Codable {
 }
 
 public struct ProgressExporter {
+    public enum ExportError: Error { case invalidRequest }
     public static let bundleID = "org.bookrename.progresslab"
     public let instanceID: String
     public init(instanceID: String) { self.instanceID = instanceID }
 
     public func respond(to request: ExportRequest, state: ListeningState,
                         now: Double, directory: URL) throws {
+        guard request.schema == "bookrename.progress-request/v1",
+              UUID(uuidString: request.requestID) != nil,
+              request.requestedAt.isFinite, now.isFinite,
+              request.requestedAt <= now + 2, now - request.requestedAt <= 10 else {
+            throw ExportError.invalidRequest
+        }
         let envelope = ProgressEnvelope(schema: "bookrename.progress/v1",
             appBundleID: Self.bundleID, instanceID: instanceID,
             requestID: request.requestID, capturedAt: now, book: state)
