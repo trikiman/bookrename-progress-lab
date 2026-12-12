@@ -121,12 +121,20 @@ def main():
         paused2 = request()
         assert abs(paused2['book']['positionSeconds'] - paused1['book']['positionSeconds']) < 0.1
         assert paused1['instanceID'] == first['instanceID'], 'Instance identity changed on relaunch'
+        # CI-only start position exercises the real AVAudioPlayer completion callback.
+        run('xcrun', 'simctl', 'terminate', sim, BUNDLE)
+        run('xcrun', 'simctl', 'launch', sim, BUNDLE, '--ci-autoplay', '--ci-near-end')
+        time.sleep(2.0)
+        completed = request()
+        assert completed['book']['finished'] is True, 'Natural playback completion was not exported'
+        assert completed['book']['positionSeconds'] == completed['book']['durationSeconds'], 'Finished position was reset/lost'
         result = {'schema': 'progress-lab-simulator-probe/v1', 'builds': builds,
                   'runtime': runtime['name'], 'samples': samples,
                   'median_seconds': statistics.median(x['seconds'] for x in samples),
                   'max_seconds': max(x['seconds'] for x in samples),
                   'playing_advances': True, 'paused_stable': True,
                   'stale_request_preserves_output': True, 'stopped_app_rejected': stopped_app_rejected,
+                  'finished_exports_exact_end': True,
                   'phone_contact': False, 'limits': 'SIMULATOR file exchange only; not USB/device latency or full BookPlayer integration'}
         (ROOT / 'build/simulator-result.json').write_text(json.dumps(result, indent=2))
         print('SIMULATOR_RESULT=' + json.dumps(result), flush=True)
