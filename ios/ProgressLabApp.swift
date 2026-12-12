@@ -54,7 +54,7 @@ final class LabModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private let instanceID: String
     private let bookID: String
 
-    init() {
+    override init() {
         let defaults = UserDefaults.standard
         instanceID = Self.identity("labInstance", defaults: defaults)
         bookID = Self.identity("testBook", defaults: defaults)
