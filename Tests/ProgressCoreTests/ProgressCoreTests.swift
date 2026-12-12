@@ -23,4 +23,22 @@ final class ProgressCoreTests: XCTestCase {
         XCTAssertFalse(result.book.finished)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), ["progress.json"])
     }
+
+    func testInvalidRequestsNeverOverwritePreviousResponse() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let output = root.appendingPathComponent("progress.json")
+        let sentinel = Data("previous-valid-response".utf8)
+        try sentinel.write(to: output)
+        let state = ListeningState(bookID: UUID().uuidString, relativePath: "Test/sample.wav",
+                                   positionSeconds: 3, durationSeconds: 60, finished: false)
+        let exporter = ProgressExporter(instanceID: UUID().uuidString)
+        for request in [ExportRequest(requestID: "not-a-uuid", requestedAt: 1000),
+                        ExportRequest(requestID: UUID().uuidString, requestedAt: 900),
+                        ExportRequest(requestID: UUID().uuidString, requestedAt: 1100)] {
+            XCTAssertThrowsError(try exporter.respond(to: request, state: state, now: 1001, directory: root))
+            XCTAssertEqual(try Data(contentsOf: output), sentinel)
+        }
+    }
 }
