@@ -1,0 +1,1 @@
+// Intentionally empty: test-first RED baseline, not an implementation.

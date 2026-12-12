@@ -1,0 +1,12 @@
+.build/
+build/
+DerivedData/
+__pycache__/
+.pytest_cache/
+*.ipa
+*.mobileprovision
+*.p12
+*.key
+.env*
+progress.json
+request.json
