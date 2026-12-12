@@ -72,6 +72,15 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.validate_response(valid + b' ' * 65537, request_id, 1000, 1002)
 
+    def test_huge_numeric_state_is_rejected_as_a_contract_error(self):
+        request_id = str(uuid.uuid4())
+        data = {'schema': 'bookrename.progress/v1', 'appBundleID': 'org.bookrename.progresslab',
+                'requestID': request_id, 'instanceID': str(uuid.uuid4()), 'capturedAt': 1001,
+                'book': {'bookID': str(uuid.uuid4()), 'relativePath': 'Test/sample.wav',
+                         'positionSeconds': 10 ** 500, 'durationSeconds': 60, 'finished': False}}
+        with self.assertRaises(ValueError):
+            self.reader().validate_response(json.dumps(data).encode(), request_id, 1000, 1002)
+
 
 if __name__ == '__main__':
     unittest.main()

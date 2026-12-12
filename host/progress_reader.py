@@ -17,7 +17,12 @@ def _unique(pairs):
 
 
 def _number(value):
-    return type(value) in (float, int) and math.isfinite(value)
+    if type(value) not in (float, int):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def _uuid(value):

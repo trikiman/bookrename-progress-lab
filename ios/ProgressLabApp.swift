@@ -33,18 +33,20 @@ struct ProgressLabApp: App {
                 .padding(24)
                 .navigationTitle("Progress Lab")
             }
+            .onAppear { model.active = scenePhase == .active }
             .onChange(of: scenePhase) { phase in model.active = phase == .active }
         }
     }
 }
 
 @MainActor
-final class LabModel: ObservableObject {
+final class LabModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var position: Double = 0
     @Published var duration: Double = 120
     @Published var playing = false
     @Published var status = "Подготовка отдельного тестового звука…"
-    var active = true
+    var active = false
+    private var completedSuccessfully = false
     private var player: AVAudioPlayer?
     private var timer: Timer?
     private var exchange: URL?
@@ -56,6 +58,7 @@ final class LabModel: ObservableObject {
         let defaults = UserDefaults.standard
         instanceID = Self.identity("labInstance", defaults: defaults)
         bookID = Self.identity("testBook", defaults: defaults)
+        super.init()
         do {
             guard Bundle.main.bundleIdentifier == ProgressExporter.bundleID else {
                 throw LabError.invalidBundle
@@ -71,12 +74,16 @@ final class LabModel: ObservableObject {
                 try Self.testWave().write(to: sound, options: .atomic)
             }
             let player = try AVAudioPlayer(contentsOf: sound)
+            player.delegate = self
             player.volume = 0.08
             player.prepareToPlay()
             self.player = player
             self.duration = player.duration
             self.status = "Готово. Documents/ProgressExchange · без backup"
             #if targetEnvironment(simulator)
+            if ProcessInfo.processInfo.arguments.contains("--ci-near-end") {
+                player.currentTime = max(0, player.duration - 0.5)
+            }
             if ProcessInfo.processInfo.arguments.contains("--ci-autoplay") {
                 guard player.play() else { throw LabError.playbackFailed }
             }
@@ -101,8 +108,24 @@ final class LabModel: ObservableObject {
     func toggle() {
         guard let player else { return }
         if player.isPlaying { player.pause() }
-        else if !player.play() { status = "Не удалось запустить тестовый звук" }
+        else {
+            if completedSuccessfully {
+                player.currentTime = 0
+                completedSuccessfully = false
+            }
+            if !player.play() { status = "Не удалось запустить тестовый звук" }
+        }
         tick()
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.completedSuccessfully = flag
+            self.playing = false
+            if flag { self.position = self.duration }
+            else { self.status = "Воспроизведение завершилось с ошибкой" }
+        }
     }
 
     func seekForward() {
@@ -119,10 +142,10 @@ final class LabModel: ObservableObject {
 
     private func export(_ request: ExportRequest) throws {
         guard let player, let exchange else { throw LabError.playbackFailed }
-        let current = player.currentTime
+        let current = completedSuccessfully ? player.duration : player.currentTime
         let state = ListeningState(bookID: bookID, relativePath: "Test/sample.wav",
             positionSeconds: current, durationSeconds: player.duration,
-            finished: current >= player.duration)
+            finished: completedSuccessfully)
         try ProgressExporter(instanceID: instanceID).respond(to: request, state: state,
             now: Date().timeIntervalSince1970, directory: exchange)
         lastRequest = request.requestID
@@ -131,7 +154,7 @@ final class LabModel: ObservableObject {
 
     private func tick() {
         guard let player else { return }
-        position = player.currentTime
+        position = completedSuccessfully ? player.duration : player.currentTime
         playing = player.isPlaying
         guard active, let exchange else { return }
         let requestFile = exchange.appendingPathComponent("request.json")
