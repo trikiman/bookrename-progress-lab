@@ -48,10 +48,15 @@ Duplicate keys, oversized responses and malformed JSON are rejected.
   old progress.json must never be treated as a new success. The prototype requires
   its foreground screen to be open; background operation is not implemented.
 - A response is a snapshot at capture, not live telemetry forever.
+- The demo retains app/book identities across relaunch, but not the playback
+  position or completion flag. A new process without autoplay starts paused at
+  zero. No resume/persistence guarantee follows from the paused-state probe.
 - Simulator file exchange excludes USB, trust prompts, hardware power states,
   installation/signing, screen unlock and starting the application.
 - Tests of this app do not prove compatibility with a full BookPlayer fork or
   preservation/migration of the working library.
+- The Python reader is a payload validator; physical USB request/response
+  transport is not implemented in this repository.
 
 ## Signing and installation boundary
 
